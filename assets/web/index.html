@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chalk Buddies</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+
+    @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600&display=swap');
+
+    body {
+      background: #0f0f0f;
+      color: #fff;
+      font-family: 'Baloo 2', sans-serif;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #loading {
+      position: fixed; inset: 0;
+      background: #0f0f0f;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 16px; z-index: 100;
+    }
+
+    #loading svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loading p {
+      font-size: 14px; letter-spacing: 2px;
+      color: #729461; font-weight: 700;
+    }
+
+    #header {
+      background: #0f0f0f;
+      padding: 12px 16px;
+      display: flex; align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e1e1e;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    #spot-info { flex: 1; }
+
+    #spot-name {
+      font-size: 16px; font-weight: 700;
+      letter-spacing: 2px; color: #fff;
+    }
+
+    #spot-meta {
+      font-size: 11px; font-weight: 700;
+      letter-spacing: 1px; color: #888;
+      margin-top: 2px;
+    }
+
+    #app-badge {
+      background: #729461;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 1px; color: #fff;
+      text-align: center; cursor: pointer;
+      text-decoration: none; display: block;
+      white-space: nowrap;
+    }
+
+    #canvas-area {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    #bg-image {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+
+    #existing-canvas {
+      position: absolute; inset: 0;
+      pointer-events: none;
+    }
+
+    #draw-canvas {
+      position: absolute; inset: 0;
+      cursor: crosshair;
+    }
+
+    #toolbar {
+      background: #0f0f0f;
+      padding: 10px 12px 20px;
+      border-top: 1px solid #1e1e1e;
+      flex-shrink: 0;
+    }
+
+    #color-row {
+      display: flex;
+      overflow-x: auto;
+      gap: 4px;
+      padding-bottom: 8px;
+      scrollbar-width: none;
+    }
+    #color-row::-webkit-scrollbar { display: none; }
+
+    .chalk-stick {
+      flex-shrink: 0;
+      width: 12px; height: 44px;
+      border-radius: 6px 6px 3px 3px;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chalk-stick.selected { border-color: #fff; }
+    .chalk-stick::after {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 3px; height: 70%;
+      background: rgba(255,255,255,0.18);
+      border-radius: 2px;
+    }
+    .chalk-stick-label {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      height: 8px;
+      background: rgba(255,255,255,0.22);
+    }
+
+    #color-name {
+      font-size: 14px; font-weight: 700;
+      letter-spacing: 2px;
+      text-align: center;
+      margin-bottom: 8px;
+      height: 20px;
+    }
+
+    #brush-row {
+      display: flex; align-items: center;
+      justify-content: center;
+      gap: 14px; margin-bottom: 10px;
+    }
+
+    .brush-btn {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: transparent;
+      border: 1.5px solid transparent;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .brush-btn.selected { border-color: #fff; background: #1e1e1e; }
+
+    .brush-dot {
+      border-radius: 50%;
+      background: #fff;
+      opacity: 0.35;
+    }
+    .brush-btn.selected .brush-dot { opacity: 1; }
+
+    #action-row {
+      display: flex; justify-content: space-around;
+      align-items: center;
+    }
+
+    .action-btn {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      background: #1e1e1e;
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .action-btn.primary { background: #729461; }
+    .action-btn.danger svg path { fill: #ff5252; }
+
+    #name-modal {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.8);
+      display: none;
+      align-items: center; justify-content: center;
+      z-index: 50;
+    }
+    #name-modal.show { display: flex; }
+
+    #name-card {
+      background: #1a1a1a;
+      border-radius: 20px;
+      padding: 24px;
+      width: 85%; max-width: 340px;
+      border: 0.5px solid #2a2a2a;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+
+    #name-card h2 {
+      font-size: 18px; font-weight: 700;
+      letter-spacing: 2px; text-align: center;
+    }
+
+    #art-name-input {
+      background: #2a2a2a;
+      border: 0.5px solid #444;
+      border-radius: 12px;
+      padding: 14px;
+      color: #fff;
+      font-size: 16px; font-weight: 700;
+      letter-spacing: 1px;
+      font-family: 'Baloo 2', sans-serif;
+      width: 100%;
+    }
+
+    #modal-btns {
+      display: flex; gap: 10px;
+    }
+
+    .modal-btn {
+      flex: 1; padding: 12px;
+      border-radius: 12px; border: none;
+      font-size: 16px; font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      font-family: 'Baloo 2', sans-serif;
+    }
+    .modal-btn.cancel { background: #2a2a2a; color: #888; }
+    .modal-btn.send { background: #729461; color: #fff; }
+
+    #success-toast {
+      position: fixed;
+      bottom: 100px; left: 50%; transform: translateX(-50%);
+      background: #729461;
+      color: #fff; font-weight: 700;
+      font-size: 13px; letter-spacing: 1px;
+      padding: 12px 20px; border-radius: 12px;
+      opacity: 0; transition: opacity 0.3s;
+      white-space: nowrap; z-index: 60;
+      pointer-events: none;
+    }
+    #success-toast.show { opacity: 1; }
+
+    #not-found {
+      display: none;
+      flex-direction: column;
+      align-items: center; justify-content: center;
+      flex: 1; gap: 12px; padding: 40px;
+      text-align: center;
+    }
+    #not-found h2 { font-size: 20px; letter-spacing: 2px; }
+    #not-found p { font-size: 13px; color: #888; letter-spacing: 1px; }
+  </style>
+</head>
+<body>
+
+<div id="loading">
+  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+    <circle cx="20" cy="20" r="16" stroke="#1e1e1e" stroke-width="4"/>
+    <path d="M20 4 A16 16 0 0 1 36 20" stroke="#729461" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+  <p>LOADING CHALK SPOT...</p>
+</div>
+
+<div id="header" style="display:none">
+  <div id="spot-info">
+    <div id="spot-name">CHALK SPOT</div>
+    <div id="spot-meta">TAP ANYWHERE TO START DRAWING</div>
+  </div>
+  <a id="app-badge" href="https://apps.apple.com" target="_blank">
+    GET THE<br>APP ↗
+  </a>
+</div>
+
+<div id="canvas-area" style="display:none">
+  <img id="bg-image" src="" alt="" />
+  <canvas id="existing-canvas"></canvas>
+  <canvas id="draw-canvas"></canvas>
+</div>
+
+<div id="toolbar" style="display:none">
+  <div id="color-name">WHITE</div>
+  <div id="color-row"></div>
+  <div id="brush-row"></div>
+  <div id="action-row">
+    <button class="action-btn" id="btn-undo" title="Undo">
+      <svg width="22" height="22" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z" fill="#ccc"/></svg>
+    </button>
+    <button class="action-btn" id="btn-redo" title="Redo">
+      <svg width="22" height="22" viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z" fill="#ccc"/></svg>
+    </button>
+    <button class="action-btn danger" id="btn-clear" title="Clear">
+      <svg width="22" height="22" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4h-3.5z" fill="#ff5252"/></svg>
+    </button>
+    <button class="action-btn primary" id="btn-send" title="Send">
+      <svg width="22" height="22" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" fill="#fff"/></svg>
+    </button>
+  </div>
+</div>
+
+<div id="not-found">
+  <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
+    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="#729461"/>
+  </svg>
+  <h2>SPOT NOT FOUND</h2>
+  <p>THIS CHALK SPOT MAY HAVE MOVED OR BEEN REMOVED</p>
+</div>
+
+<div id="name-modal">
+  <div id="name-card">
+    <h2>NAME YOUR ART</h2>
+    <input id="art-name-input" type="text" placeholder="E.G. SUNSET DREAMS" maxlength="30" autocomplete="off"/>
+    <div id="modal-btns">
+      <button class="modal-btn cancel" id="btn-cancel">CANCEL</button>
+      <button class="modal-btn send" id="btn-confirm-send">SEND</button>
+    </div>
+  </div>
+</div>
+
+<div id="success-toast">ART SAVED TO THIS SPOT!</div>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+  import { getFirestore, collection, addDoc, getDocs, query, orderBy, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDYzV3NuHNzjf9kdAP96d52I64nZ8XmvZE",
+    authDomain: "chalk-buddies.firebaseapp.com",
+    projectId: "chalk-buddies",
+    storageBucket: "chalk-buddies.firebasestorage.app",
+    messagingSenderId: "748313368770",
+    appId: "1:748313368770:web:ad070e0995c6188ff9c35b"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const COLORS = [
+    { hex: '#FFFFFF', name: 'WHITE' }, { hex: '#F5F5DC', name: 'CREAM' },
+    { hex: '#FFFF00', name: 'YELLOW' }, { hex: '#FFD700', name: 'GOLDENROD' },
+    { hex: '#FFA500', name: 'ORANGE' }, { hex: '#FF6347', name: 'RED ORANGE' },
+    { hex: '#FF0000', name: 'RED' }, { hex: '#FF69B4', name: 'PINK' },
+    { hex: '#FF1493', name: 'HOT PINK' }, { hex: '#C71585', name: 'VIOLET RED' },
+    { hex: '#800080', name: 'PURPLE' }, { hex: '#9370DB', name: 'LAVENDER' },
+    { hex: '#0000FF', name: 'BLUE' }, { hex: '#1E90FF', name: 'SKY BLUE' },
+    { hex: '#00BFFF', name: 'CERULEAN' }, { hex: '#00CED1', name: 'ROBIN EGG' },
+    { hex: '#00FF7F', name: 'SPRING GREEN' }, { hex: '#00C000', name: 'GREEN' },
+    { hex: '#729461', name: 'SAGE' }, { hex: '#228B22', name: 'FOREST' },
+    { hex: '#8B4513', name: 'BROWN' }, { hex: '#D2691E', name: 'MAHOGANY' },
+    { hex: '#F4A460', name: 'TAN' }, { hex: '#808080', name: 'GRAY' },
+    { hex: '#1a1a1a', name: 'BLACK' },
+  ];
+
+  const BRUSH_SIZES = [4, 8, 14, 22];
+
+  let spotId = null;
+  let spotData = null;
+  let color = '#FFFFFF';
+  let colorName = 'WHITE';
+  let brushSize = 8;
+  let drawing = false;
+  let currentPoints = [];
+  let allPaths = [];
+  let undoneStack = [];
+  let existingPaths = [];
+
+  const drawCanvas = document.getElementById('draw-canvas');
+  const existingCanvas = document.getElementById('existing-canvas');
+  const ctx = drawCanvas.getContext('2d');
+  const existCtx = existingCanvas.getContext('2d');
+
+  function getSpotIdFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('spot');
+  }
+
+  function resizeCanvases() {
+    const area = document.getElementById('canvas-area');
+    const w = area.offsetWidth;
+    const h = area.offsetHeight;
+    drawCanvas.width = w; drawCanvas.height = h;
+    existingCanvas.width = w; existingCanvas.height = h;
+    redrawExisting();
+    redrawCurrent();
+  }
+
+  function chalkStroke(ctx, points, strokeColor, size) {
+    if (points.length < 2) return;
+    const offsets = [
+      { dx: -2, dy: -1, op: 0.18, w: size * 0.55 },
+      { dx: -1, dy: 0.5, op: 0.22, w: size * 0.40 },
+      { dx: 0,  dy: 0,   op: 0.28, w: size * 0.60 },
+      { dx: 1,  dy: -0.5,op: 0.20, w: size * 0.35 },
+      { dx: 2,  dy: 1,   op: 0.15, w: size * 0.45 },
+    ];
+    offsets.forEach(o => {
+      ctx.beginPath();
+      ctx.moveTo(points[0].x + o.dx, points[0].y + o.dy);
+      for (let i = 1; i < points.length; i++) {
+        ctx.lineTo(points[i].x + o.dx, points[i].y + o.dy);
+      }
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = o.w;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = o.op;
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function redrawExisting() {
+    existCtx.clearRect(0, 0, existingCanvas.width, existingCanvas.height);
+    [...existingPaths, ...allPaths].forEach(p => {
+      chalkStroke(existCtx, p.points, p.color, p.size);
+    });
+  }
+
+  function redrawCurrent() {
+    ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+    if (currentPoints.length > 1) {
+      chalkStroke(ctx, currentPoints, color, brushSize);
+    }
+  }
+
+  function pointsFromD(d) {
+    const parts = d.split(/[ML ]+/).filter(Boolean);
+    return parts.map(p => {
+      const [x, y] = p.trim().split(' ').map(Number);
+      return { x, y };
+    }).filter(p => !isNaN(p.x) && !isNaN(p.y));
+  }
+
+  function getPos(e) {
+    const rect = drawCanvas.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    return { x: src.clientX - rect.left, y: src.clientY - rect.top };
+  }
+
+  drawCanvas.addEventListener('mousedown', e => { drawing = true; currentPoints = [getPos(e)]; });
+  drawCanvas.addEventListener('mousemove', e => { if (!drawing) return; currentPoints.push(getPos(e)); redrawCurrent(); });
+  drawCanvas.addEventListener('mouseup', () => { if (!drawing) return; drawing = false; commitStroke(); });
+  drawCanvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; currentPoints = [getPos(e)]; }, { passive: false });
+  drawCanvas.addEventListener('touchmove', e => { e.preventDefault(); if (!drawing) return; currentPoints.push(getPos(e)); redrawCurrent(); }, { passive: false });
+  drawCanvas.addEventListener('touchend', e => { e.preventDefault(); if (!drawing) return; drawing = false; commitStroke(); }, { passive: false });
+
+  function commitStroke() {
+    if (currentPoints.length < 2) { currentPoints = []; return; }
+    allPaths.push({ points: currentPoints, color, size: brushSize });
+    undoneStack = [];
+    currentPoints = [];
+    redrawExisting();
+    redrawCurrent();
+  }
+
+  function buildColorRow() {
+    const row = document.getElementById('color-row');
+    row.innerHTML = '';
+    COLORS.forEach(c => {
+      const stick = document.createElement('div');
+      stick.className = 'chalk-stick' + (c.hex === color ? ' selected' : '');
+      stick.style.background = c.hex;
+      if (c.hex === '#1a1a1a') stick.style.border = '1.5px solid #555';
+      const label = document.createElement('div');
+      label.className = 'chalk-stick-label';
+      stick.appendChild(label);
+      stick.addEventListener('click', () => {
+        color = c.hex; colorName = c.name;
+        document.getElementById('color-name').textContent = c.name;
+        document.getElementById('color-name').style.color = c.hex === '#1a1a1a' ? '#888' : c.hex;
+        buildColorRow();
+      });
+      row.appendChild(stick);
+    });
+  }
+
+  function buildBrushRow() {
+    const row = document.getElementById('brush-row');
+    row.innerHTML = '';
+    BRUSH_SIZES.forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'brush-btn' + (s === brushSize ? ' selected' : '');
+      const dot = document.createElement('div');
+      dot.className = 'brush-dot';
+      dot.style.width = s + 'px';
+      dot.style.height = s + 'px';
+      btn.appendChild(dot);
+      btn.addEventListener('click', () => { brushSize = s; buildBrushRow(); });
+      row.appendChild(btn);
+    });
+  }
+
+  document.getElementById('btn-undo').addEventListener('click', () => {
+    if (allPaths.length === 0) return;
+    undoneStack.push(allPaths.pop());
+    redrawExisting();
+  });
+
+  document.getElementById('btn-redo').addEventListener('click', () => {
+    if (undoneStack.length === 0) return;
+    allPaths.push(undoneStack.pop());
+    redrawExisting();
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    allPaths = []; undoneStack = []; currentPoints = [];
+    redrawExisting(); redrawCurrent();
+  });
+
+  document.getElementById('btn-send').addEventListener('click', () => {
+    if (allPaths.length === 0) { alert('DRAW SOMETHING FIRST!'); return; }
+    document.getElementById('name-modal').classList.add('show');
+    document.getElementById('art-name-input').focus();
+  });
+
+  document.getElementById('btn-cancel').addEventListener('click', () => {
+    document.getElementById('name-modal').classList.remove('show');
+    document.getElementById('art-name-input').value = '';
+  });
+
+  document.getElementById('btn-confirm-send').addEventListener('click', async () => {
+    const name = document.getElementById('art-name-input').value.trim();
+    if (!name) { alert('PLEASE NAME YOUR ART FIRST'); return; }
+    document.getElementById('name-modal').classList.remove('show');
+
+    const pathData = allPaths.map(p => {
+      const d = 'M ' + p.points.map(pt => `${pt.x} ${pt.y}`).join(' L ');
+      return { d, color: p.color, size: p.size, isBlend: false };
+    });
+
+    try {
+      await addDoc(collection(db, 'chalk_spots'), {
+        latitude: spotData.latitude,
+        longitude: spotData.longitude,
+        paths: pathData,
+        imageUri: spotData.imageUri || '',
+        spotId: spotId,
+        artName: name.toUpperCase(),
+        username: 'WEB USER',
+        createdAt: new Date().toISOString(),
+      });
+      allPaths = []; undoneStack = [];
+      redrawExisting(); redrawCurrent();
+      document.getElementById('art-name-input').value = '';
+      const toast = document.getElementById('success-toast');
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    } catch (e) {
+      console.error(e);
+      alert('SOMETHING WENT WRONG, PLEASE TRY AGAIN');
+    }
+  });
+
+  async function loadSpot(id) {
+    try {
+      const snapshot = await getDocs(query(collection(db, 'chalk_spots'), orderBy('createdAt', 'asc')));
+      const all = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      const grouped = {};
+      all.forEach(entry => {
+        const key = entry.spotId || entry.id;
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(entry);
+      });
+
+      const group = grouped[id];
+      if (!group || group.length === 0) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('not-found').style.display = 'flex';
+        return;
+      }
+
+      const latest = group[group.length - 1];
+      spotData = latest;
+
+      document.getElementById('spot-name').textContent = (latest.artName || 'CHALK SPOT').toUpperCase();
+      document.getElementById('spot-meta').textContent = `${group.length} VERSION${group.length !== 1 ? 'S' : ''} · TAP TO ADD YOUR ART`;
+
+      if (latest.imageUri) {
+        document.getElementById('bg-image').src = latest.imageUri;
+      }
+
+      existingPaths = (latest.paths || []).map(p => ({
+        points: pointsFromD(p.d),
+        color: p.color,
+        size: p.size,
+      }));
+
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('header').style.display = 'flex';
+      document.getElementById('canvas-area').style.display = 'block';
+      document.getElementById('toolbar').style.display = 'block';
+
+      resizeCanvases();
+      buildColorRow();
+      buildBrushRow();
+      redrawExisting();
+
+    } catch (e) {
+      console.error(e);
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('not-found').style.display = 'flex';
+    }
+  }
+
+  window.addEventListener('resize', resizeCanvases);
+
+  spotId = getSpotIdFromUrl();
+  if (!spotId) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('not-found').style.display = 'flex';
+  } else {
+    loadSpot(spotId);
+  }
+</script>
+
+</body>
+</html>

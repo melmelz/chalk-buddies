@@ -1,5 +1,8 @@
 {
   "expo": {
+    "fonts": [
+      "./assets/fonts/Caroni-Regular.otf"
+    ],
     "name": "chalk-buddies",
     "slug": "chalk-buddies",
     "version": "1.0.0",
@@ -13,7 +16,11 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "chalkbuddies.des.com",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -24,6 +31,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-web-browser"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2de465f4-3d92-43a3-8e1b-51c4ecc5ed45"
+      }
     }
   }
 }
